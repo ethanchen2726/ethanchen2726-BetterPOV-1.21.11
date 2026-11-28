@@ -29,6 +29,7 @@ for module in ('fabric-core', 'fabric-26.3'):
         'modmenu_version=20.0.2': 'modmenu_version=21.0.1',
     })
 update('fabric/build.gradle.kts', {'1.17-SNAPSHOT': '1.17.21'})
+update('fabric/fabric-core/build.gradle.kts', {'1.17-SNAPSHOT': '1.17.21'})
 for module in ('paper-core', 'paper-26.3'):
     update(f'paper/{module}/gradle.properties', {'26.2.build.+': '26.3.build.263-stable'})
 update('paper/paper-core/build.gradle.kts', {'minecraftVersion("26.2")': 'minecraftVersion("26.3")'})
