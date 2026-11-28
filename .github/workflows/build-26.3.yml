@@ -47,7 +47,7 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           [[ "$status" == 0 || "$status" == 124 ]]
-          grep -Eq 'spectatorplus 1\.5\.0' ../fabric-startup.log
+          grep -Eq 'spectatorplus 1\.5\.1' ../fabric-startup.log
           grep -Eq 'Render thread.*(Backend library|OpenAL initialized|Sound engine started)' ../fabric-startup.log
           ! grep -Eiq 'MixinTransformerError|MixinApplyError|InvalidInjectionException|Could not execute entrypoint|Failed to start Minecraft|Crash report saved' ../fabric-startup.log
       - name: Verify and stage JARs
@@ -56,11 +56,12 @@ jobs:
           mapfile -t fabric < <(find source/fabric/fabric-core/build/libs -maxdepth 1 -name '*mc26.3.jar' -type f)
           mapfile -t paper < <(find source/paper/paper-26.3/build/libs -maxdepth 1 -name '*-all.jar' -type f -size +10k)
           [[ ${#fabric[@]} == 1 && ${#paper[@]} == 1 ]]
-          cp "${fabric[0]}" dist/BetterPOV-Fabric-26.3-1.5.0.jar
+          cp "${fabric[0]}" dist/BetterPOV-Fabric-26.3-1.5.1.jar
           cp "${paper[0]}" dist/BetterPOV-Paper-26.3-1.5.0.jar
-          unzip -tq dist/BetterPOV-Fabric-26.3-1.5.0.jar
+          unzip -tq dist/BetterPOV-Fabric-26.3-1.5.1.jar
           unzip -tq dist/BetterPOV-Paper-26.3-1.5.0.jar
-          unzip -p dist/BetterPOV-Fabric-26.3-1.5.0.jar fabric.mod.json | jq -e '.depends.minecraft == "26.3"'
+          unzip -p dist/BetterPOV-Fabric-26.3-1.5.1.jar fabric.mod.json | jq -e '.depends.minecraft == "26.3" and (.version | startswith("1.5.1"))'
+          unzip -p dist/BetterPOV-Fabric-26.3-1.5.1.jar spectatorplus.client.mixins.json | jq -e '.client | contains(["GameRendererMixin", "LevelExtractorMixin"])'
           unzip -p dist/BetterPOV-Paper-26.3-1.5.0.jar paper-plugin.yml | grep -F 'api-version: "26.3"'
           cd dist
           sha256sum ./*.jar > SHA256SUMS.txt
