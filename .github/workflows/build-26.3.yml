@@ -38,7 +38,7 @@ jobs:
         working-directory: source
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --continue :paper:paper-26.3:build :fabric:fabric-26.3:build
+          ./gradlew --no-daemon --continue :paper:paper-26.3:shadowJar :fabric:fabric-26.3:build
       - name: Validate Fabric startup
         working-directory: source
         run: |
@@ -47,13 +47,14 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           [[ "$status" == 0 || "$status" == 124 ]]
+          grep -Eq 'spectatorplus 1\.5\.0' ../fabric-startup.log
           grep -Eq 'Render thread.*(Backend library|OpenAL initialized|Sound engine started)' ../fabric-startup.log
           ! grep -Eiq 'MixinTransformerError|MixinApplyError|InvalidInjectionException|Could not execute entrypoint|Failed to start Minecraft|Crash report saved' ../fabric-startup.log
       - name: Verify and stage JARs
         run: |
           mkdir dist
           mapfile -t fabric < <(find source/fabric/fabric-core/build/libs -maxdepth 1 -name '*mc26.3.jar' -type f)
-          mapfile -t paper < <(find source/paper/paper-core/build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -type f -size +10k)
+          mapfile -t paper < <(find source/paper/paper-26.3/build/libs -maxdepth 1 -name '*-all.jar' -type f -size +10k)
           [[ ${#fabric[@]} == 1 && ${#paper[@]} == 1 ]]
           cp "${fabric[0]}" dist/BetterPOV-Fabric-26.3-1.5.0.jar
           cp "${paper[0]}" dist/BetterPOV-Paper-26.3-1.5.0.jar
