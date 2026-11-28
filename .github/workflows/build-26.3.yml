@@ -1,0 +1,75 @@
+name: Build BetterPOV 26.3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [port-26.3]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Reconstruct source and apply existing sync fixes
+        run: |
+          ruby -ryaml -e '
+            steps = YAML.load_file(".github/workflows/build.yml").fetch("jobs").fetch("build").fetch("steps")
+            steps.each do |step|
+              break if step.fetch("name", "").start_with?("Build native")
+              next unless step["run"]
+              abort step["name"] unless system("bash", "-e", "-c", step["run"], chdir: step.fetch("working-directory", "."))
+            end'
+          python3 tools/port26.py
+          cd source
+          for fix in menu_sync_gate fix_container_event_lifecycle remove_armor_overlay fix_container_contents fix_screen_tick_npe; do
+            python3 "../tools/$fix.py"
+          done
+      - name: Apply the 26.3 port
+        run: python3 tools/port263.py
+      - name: Compile both platforms
+        working-directory: source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --continue :paper:paper-26.3:build :fabric:fabric-26.3:build
+      - name: Validate Fabric startup
+        working-directory: source
+        run: |
+          set +e
+          timeout 180s xvfb-run -a ./gradlew --no-daemon :fabric:fabric-26.3:runClient 2>&1 | tee ../fabric-startup.log
+          status=${PIPESTATUS[0]}
+          set -e
+          [[ "$status" == 0 || "$status" == 124 ]]
+          grep -Eq 'Render thread.*(Backend library|OpenAL initialized|Sound engine started)' ../fabric-startup.log
+          ! grep -Eiq 'MixinTransformerError|MixinApplyError|InvalidInjectionException|Could not execute entrypoint|Failed to start Minecraft|Crash report saved' ../fabric-startup.log
+      - name: Verify and stage JARs
+        run: |
+          mkdir dist
+          mapfile -t fabric < <(find source/fabric/fabric-core/build/libs -maxdepth 1 -name '*mc26.3.jar' -type f)
+          mapfile -t paper < <(find source/paper/paper-core/build/libs -maxdepth 1 -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -type f -size +10k)
+          [[ ${#fabric[@]} == 1 && ${#paper[@]} == 1 ]]
+          cp "${fabric[0]}" dist/BetterPOV-Fabric-26.3-1.5.0.jar
+          cp "${paper[0]}" dist/BetterPOV-Paper-26.3-1.5.0.jar
+          unzip -tq dist/BetterPOV-Fabric-26.3-1.5.0.jar
+          unzip -tq dist/BetterPOV-Paper-26.3-1.5.0.jar
+          unzip -p dist/BetterPOV-Fabric-26.3-1.5.0.jar fabric.mod.json | jq -e '.depends.minecraft == "26.3"'
+          unzip -p dist/BetterPOV-Paper-26.3-1.5.0.jar paper-plugin.yml | grep -F 'api-version: "26.3"'
+          cd dist
+          sha256sum ./*.jar > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BetterPOV-26.3-Fabric-and-Paper
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: BetterPOV-26.3-startup-log
+          path: fabric-startup.log
