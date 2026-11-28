@@ -35,3 +35,33 @@ for module in ('paper-core', 'paper-26.3'):
 update('paper/paper-core/build.gradle.kts', {'minecraftVersion("26.2")': 'minecraftVersion("26.3")'})
 update('paper/paper-core/src/main/resources/paper-plugin.yml', {'26.2': '26.3'})
 update('fabric/fabric-core/src/main/resources/fabric.mod.json', {'26.2': '26.3', '>=0.19.3': '>=0.20.1'})
+
+client = 'fabric/fabric-core/src/client/java/com/hpfxd/spectatorplus/fabric/client'
+update(f'{client}/SpectatorKeybinds.java', {
+    'import org.lwjgl.glfw.GLFW;': 'import com.mojang.blaze3d.platform.InputConstants;',
+    'GLFW.GLFW_KEY_': 'InputConstants.KEY_',
+})
+
+# 26.3 separates equipped-item state from its renderer. Retain the spectator
+# equip-state updates, but let the new renderer own arm and map submission.
+hand = root / client / 'mixin/ItemInHandRendererMixin.java'
+before, separator, _ = hand.read_text().partition('    @ModifyVariable(')
+if not separator:
+    raise SystemExit('Missing legacy hand rendering hooks')
+before = before.replace('net.minecraft.client.renderer.ItemInHandRenderer',
+                        'net.minecraft.client.player.FirstPersonHandsAndItems')
+before = before.replace('@Mixin(ItemInHandRenderer.class)', '@Mixin(FirstPersonHandsAndItems.class)')
+before = before.replace('    @Shadow @Final private Minecraft minecraft;\n', '')
+before = before.replace('fixSpectatorHandHeight(CallbackInfo ci)', 'fixSpectatorHandHeight(LocalPlayer player, CallbackInfo ci)')
+before = before.replace('SpecUtil.getCameraPlayer(this.minecraft)', 'SpecUtil.getCameraPlayer(Minecraft.getInstance())')
+unused = {'AvatarRenderer', 'Entity', 'Player', 'PlayerModelPart', 'Final', 'ModifyVariable', 'Redirect'}
+hand.write_text(''.join(line for line in before.splitlines(keepends=True)
+                        if not (line.startswith('import ') and line.strip().rsplit('.', 1)[-1].rstrip(';') in unused)).rstrip() + '\n}\n')
+
+# These sources were already disabled in 26.2's mixin config.
+for name in ('ItemInHandRendererAccessor', 'GameRendererMixin'):
+    (root / client / f'mixin/{name}.java').unlink()
+
+widener = root / 'fabric/fabric-core/src/main/resources/spectatorplus.accesswidener'
+widener.write_text(''.join(line for line in widener.read_text().splitlines(keepends=True)
+                           if 'ItemInHandRenderer$HandRenderSelection' not in line))
