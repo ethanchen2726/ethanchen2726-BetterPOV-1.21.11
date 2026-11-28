@@ -41,6 +41,10 @@ update(f'{client}/SpectatorKeybinds.java', {
     'import org.lwjgl.glfw.GLFW;': 'import com.mojang.blaze3d.platform.InputConstants;',
     'GLFW.GLFW_KEY_': 'InputConstants.KEY_',
 })
+update(f'{client}/mixin/EntityRendererMixin.java', {
+    'Frustum;DDD)Z': 'Frustum;DDDF)Z',
+    'double z, CallbackInfoReturnable': 'double z, float tickDelta, CallbackInfoReturnable',
+})
 
 # 26.3 separates equipped-item state from its renderer. Retain the spectator
 # equip-state updates, but let the new renderer own arm and map submission.
@@ -64,4 +68,5 @@ for name in ('ItemInHandRendererAccessor', 'GameRendererMixin'):
 
 widener = root / 'fabric/fabric-core/src/main/resources/spectatorplus.accesswidener'
 widener.write_text(''.join(line for line in widener.read_text().splitlines(keepends=True)
-                           if 'ItemInHandRenderer$HandRenderSelection' not in line))
+                           if 'ItemInHandRenderer$HandRenderSelection' not in line
+                           and 'Gui renderFood' not in line).rstrip() + '\n')
