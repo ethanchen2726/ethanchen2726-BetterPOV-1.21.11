@@ -45,6 +45,19 @@ update(f'{client}/mixin/EntityRendererMixin.java', {
     'Frustum;DDD)Z': 'Frustum;DDDF)Z',
     'double z, CallbackInfoReturnable': 'double z, float tickDelta, CallbackInfoReturnable',
 })
+update(f'{client}/mixin/LivingEntityMixin.java', {
+    'import net.minecraft.world.phys.HitResult;':
+        'import net.minecraft.world.phys.HitResult;\nimport net.minecraft.world.item.component.SwingAnimation;',
+    'import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;':
+        'import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;',
+    'swing(Lnet/minecraft/world/InteractionHand;)V':
+        'swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z',
+    '@At("TAIL"))\n    private void spectatorplus$resetSpectatedAttackStrength(InteractionHand hand, CallbackInfo ci)':
+        '@At("RETURN"))\n    private void spectatorplus$resetSpectatedAttackStrength(InteractionHand hand, SwingAnimation animation, boolean broadcast, CallbackInfoReturnable<Boolean> ci)',
+    'if (!this.isBreakingBlock() && !this.isLookingAtBlock()) {':
+        'if (ci.getReturnValueZ() && !this.isLookingAtBlock()) {',
+    '    @Unique\n    private boolean isBreakingBlock() {\n        return ((LevelRendererAccessor) Minecraft.getInstance().levelRenderer).getDestroyingBlocks().containsKey(this.getId());\n    }\n\n': '',
+})
 
 # 26.3 separates equipped-item state from its renderer. Retain the spectator
 # equip-state updates, but let the new renderer own arm and map submission.
